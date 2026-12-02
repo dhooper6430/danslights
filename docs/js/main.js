@@ -70,7 +70,7 @@ async function fetchDataAndRenderChart() {
     const csvUrl = `https://docs.google.com/spreadsheets/d/e/${sheetId}/pub?gid=0&single=true&output=csv`;
 
     try {
-        const response = await fetch(csvUrl);
+        const response = await fetch(csvUrl, {cache: 'no-store'});
         if (!response.ok) throw new Error(`CSV request failed with HTTP ${response.status}`);
         const {data} = Papa.parse(await response.text(), {dynamicTyping: true, skipEmptyLines: true});
         const readings = data
