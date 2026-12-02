@@ -62,7 +62,7 @@ function showSeason(readings, season) {
     message.textContent = 'No readings in the past 24 hours.';
     message.hidden = archive || latest === undefined || visibleReadings.length > 0;
     document.getElementById('chart-container').hidden = visibleReadings.length === 0;
-    if (visibleReadings.length) renderChart(visibleReadings, archive);
+    if (visibleReadings.length) renderChart(visibleReadings, archive, now);
 }
 
 async function fetchDataAndRenderChart() {
@@ -88,9 +88,14 @@ async function fetchDataAndRenderChart() {
     }
 }
 
-function renderChart(readings, archive) {
+function renderChart(readings, archive, now) {
     const ctx = document.getElementById('visitorChart').getContext('2d');
-    
+    const first = readings[0].timestamp;
+    const last = readings.at(-1).timestamp;
+    const hour = 60 * 60 * 1000;
+    const showDates = archive && last - first >= day;
+    const start = archive ? first : now - day;
+    const end = archive ? Math.max(last, first + hour) : now;
 
     chart = new Chart(ctx, {
         type: 'line',
@@ -139,17 +144,27 @@ function renderChart(readings, archive) {
             scales: {
                 x: {
                     type: 'time',
+                    position: 'bottom',
+                    min: start,
+                    max: end,
+                    title: {
+                        display: true,
+                        text: showDates ? 'Date (Perth time)' : 'Time (Perth time)',
+                        color: '#c0c0c0'
+                    },
                     time: {
-                        unit: archive ? 'day' : 'hour'
+                        unit: showDates ? 'day' : 'hour'
                     },
                     grid: {
                         display: false,
                         borderColor: '#333'
                     },
                     ticks: {
-                        color: '#a0a0a0',
+                        source: 'auto',
+                        color: '#c0c0c0',
                         maxTicksLimit: 8,
-                        callback: timestamp => (archive ? dayLabel : hourLabel).format(timestamp)
+                        maxRotation: 0,
+                        callback: timestamp => (showDates ? dayLabel : hourLabel).format(timestamp)
                     }
                 },
                 y: {
