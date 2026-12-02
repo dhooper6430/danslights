@@ -1,147 +1,113 @@
-async function fetchDataAndRenderChart() {
-    const sheetId = '2PACX-1vQ-Dy_54CZsn92P8-bLwcPLwlBNckYe8do8Um21aLFIaof3jfN8G7V_FMHnc1b3Rb7vc5mNhUOqBuQD';
-    const gid = '0'; // New GID for the published sheet
-    const csvUrl = `https://docs.google.com/spreadsheets/d/e/${sheetId}/pub?gid=${gid}&single=true&output=csv`;
+const currentSeason = 2026;
+const day = 24 * 60 * 60 * 1000;
+const perthTime = {timeZone: 'Australia/Perth'};
+const readingTime = new Intl.DateTimeFormat('en-AU', {
+    ...perthTime, dateStyle: 'medium', timeStyle: 'short'
+});
+const dayLabel = new Intl.DateTimeFormat('en-AU', {...perthTime, day: 'numeric', month: 'short'});
+const hourLabel = new Intl.DateTimeFormat('en-AU', {...perthTime, hour: '2-digit', minute: '2-digit'});
+let chart;
 
-    try {
-        const response = await fetch(csvUrl);
-        const csvText = await response.text();
-        
-        // Parse CSV using PapaParse (NO HEADERS)
-        const result = Papa.parse(csvText, {
-            header: false, // Important: Data has no headers
-            dynamicTyping: true,
-            skipEmptyLines: true
-        });
-
-        const rows = result.data;
-        
-        const labels = [];
-        const dataPoints = [];
-        
-        // 1. Extract all valid data first
-        const parsedData = [];
-        rows.forEach(row => {
-            const unixTime = row[0];
-            const val = row[1];
-            if (unixTime && val !== null && val !== undefined) {
-                parsedData.push({
-                    date: new Date(unixTime * 1000),
-                    value: val,
-                    timestamp: unixTime * 1000
-                });
-            }
-        });
-
-        if (parsedData.length === 0) {
-             console.warn("No valid data found.");
-             return;
-        }
-
-        // 2. Find the latest timestamp in the dataset
-        // We assume data might not be sorted, so we find the max.
-        const latestTimestamp = Math.max(...parsedData.map(d => d.timestamp));
-        const twentyFourHoursAgo = latestTimestamp - (24 * 60 * 60 * 1000);
-
-        // Calculate Stats
-        calculateStats(parsedData, latestTimestamp);
-
-        // 3. Filter based on the LATEST data point, not "now"
-        parsedData.forEach(d => {
-            if (d.timestamp >= twentyFourHoursAgo) {
-                labels.push(d.date);
-                dataPoints.push(d.value);
-            }
-        });
-        
-        // 4. Sort by date (just in case CSV isn't sorted)
-        // Chart.js works best with sorted time data
-        const combined = labels.map((l, i) => ({ label: l, data: dataPoints[i] }));
-        combined.sort((a, b) => a.label - b.label);
-        
-        const sortedLabels = combined.map(c => c.label);
-        const sortedData = combined.map(c => c.data);
-
-        renderChart(sortedLabels, sortedData);
-
-    } catch (error) {
-        console.error('Error fetching data:', error);
-        document.getElementById('chart-container').innerHTML = '<p style="color:red; text-align:center;">Error loading graph data.</p>';
-    }
+function getSeasonReadings(readings, season) {
+    // Christmas season spans November through January in Perth (UTC+8).
+    const start = Date.UTC(season, 10, 1, -8);
+    const end = Date.UTC(season + 1, 1, 1, -8);
+    return readings.filter(({timestamp}) => timestamp >= start && timestamp < end);
 }
 
-function calculateStats(data, latestTimestamp) {
-    // NEW LOGIC: "Arrivals" based on positive deltas.
-    // If count goes 4 -> 5, that's +1 visitor.
-    // If count goes 5 -> 4, that's 0 new visitors (someone left).
-    // We also calculate Peak (Max) for the 24h period.
-
+function calculateStats(readings, referenceTime) {
     let est24h = 0;
     let peak24h = 0;
     let est7d = 0;
     let estTotal = 0;
+    let previousCount = 0;
 
-    const oneDay = 24 * 60 * 60 * 1000;
-    
-    // Sort data by time ascending (oldest first) to calculate deltas correctly
-    // (The main logic sorts for chart, but let's ensure we have a sorted copy here)
-    const sortedData = [...data].sort((a, b) => a.timestamp - b.timestamp);
-    
-    let prevVal = 0;
-
-    sortedData.forEach(d => {
-        const age = latestTimestamp - d.timestamp;
-        const val = d.value;
-
-        // 1. Calculate "New Arrivals" (Delta)
-        // If this is the very first point, assume 'val' visitors arrived (or 0? Let's use val to start)
-        // Actually, for a "Total", starting at 0 is safer, but if the first sample is 100, we missed those 100 arrivals.
-        // Let's assume delta = val for the first point, or max(0, val - prevVal).
-        
-        let delta = 0;
-        if (val > prevVal) {
-            delta = val - prevVal;
+    for (const {timestamp, value} of readings) {
+        const age = referenceTime - timestamp;
+        const arrivals = Math.max(0, value - previousCount);
+        previousCount = value;
+        estTotal += arrivals;
+        if (age <= 7 * day) est7d += arrivals;
+        if (age <= day) {
+            est24h += arrivals;
+            peak24h = Math.max(peak24h, value);
         }
-        prevVal = val; // Update for next loop
-
-        // 2. Add to totals based on age
-        estTotal += delta;
-        if (age <= 7 * oneDay) est7d += delta;
-        if (age <= oneDay) {
-            est24h += delta;
-            // 3. Track Peak for 24h
-            if (val > peak24h) peak24h = val;
-        }
-    });
-
-    // Update DOM
-    document.getElementById('stat-24h').innerText = est24h.toLocaleString();
-    document.getElementById('stat-peak').innerText = peak24h.toLocaleString(); // Peak
-    document.getElementById('stat-7d').innerText = est7d.toLocaleString();
-    document.getElementById('stat-total').innerText = estTotal.toLocaleString();
+    }
+    return {'stat-24h': est24h, 'stat-peak': peak24h, 'stat-7d': est7d, 'stat-total': estTotal};
 }
 
-function renderChart(labels, data) {
+function showSeason(readings, season) {
+    const archive = season < currentSeason;
+    const now = Date.now();
+    const seasonReadings = getSeasonReadings(readings, season).filter(({timestamp}) => timestamp <= now);
+    const latest = seasonReadings.at(-1)?.timestamp;
+    const referenceTime = archive ? latest : now;
+    const recent = seasonReadings.filter(({timestamp}) => timestamp >= referenceTime - day);
+    const visibleReadings = archive ? seasonReadings : recent;
+    const stats = calculateStats(seasonReadings, referenceTime);
+
+    document.getElementById('activity-status').textContent = latest === undefined
+        ? `No readings recorded for the ${season} Christmas season.`
+        : archive
+            ? `Season archive · 24h and 7d stats end at the last reading, ${readingTime.format(latest)} Perth time.`
+            : `Last reading ${readingTime.format(latest)} Perth time · Chart shows the past 24 hours.`;
+
+    for (const [id, value] of Object.entries(stats)) {
+        document.getElementById(id).textContent = latest === undefined ? '–' : value.toLocaleString('en-AU');
+    }
+
+    chart?.destroy();
+    chart = undefined;
+    const message = document.getElementById('chart-message');
+    message.textContent = 'No readings in the past 24 hours.';
+    message.hidden = archive || latest === undefined || visibleReadings.length > 0;
+    document.getElementById('chart-container').hidden = visibleReadings.length === 0;
+    if (visibleReadings.length) renderChart(visibleReadings, archive);
+}
+
+async function fetchDataAndRenderChart() {
+    const sheetId = '2PACX-1vQ-Dy_54CZsn92P8-bLwcPLwlBNckYe8do8Um21aLFIaof3jfN8G7V_FMHnc1b3Rb7vc5mNhUOqBuQD';
+    const csvUrl = `https://docs.google.com/spreadsheets/d/e/${sheetId}/pub?gid=0&single=true&output=csv`;
+
+    try {
+        const response = await fetch(csvUrl);
+        if (!response.ok) throw new Error(`CSV request failed with HTTP ${response.status}`);
+        const {data} = Papa.parse(await response.text(), {dynamicTyping: true, skipEmptyLines: true});
+        const readings = data
+            .filter(([time, value]) => Number.isFinite(time) && Number.isInteger(value) && value >= 0)
+            .map(([time, value]) => ({timestamp: time * 1000, value}))
+            .sort((a, b) => a.timestamp - b.timestamp);
+        const selector = document.getElementById('season');
+        const updateSeason = () => showSeason(readings, Number(selector.value));
+        updateSeason();
+        selector.addEventListener('change', updateSeason);
+        selector.disabled = false;
+    } catch (error) {
+        console.error('Error fetching visitor readings:', error);
+        document.getElementById('activity-status').textContent = 'Unable to load visitor readings.';
+    }
+}
+
+function renderChart(readings, archive) {
     const ctx = document.getElementById('visitorChart').getContext('2d');
     
-    // Blue Gradient
-    const gradient = ctx.createLinearGradient(0, 0, 0, 400);
-    gradient.addColorStop(0, 'rgba(0, 176, 255, 0.8)'); // Sky Blue at top
-    gradient.addColorStop(1, 'rgba(0, 176, 255, 0.2)'); // Lighter Sky Blue at bottom
 
-    new Chart(ctx, {
+    chart = new Chart(ctx, {
         type: 'line',
         data: {
-            labels: labels, // Date objects
             datasets: [{
                 label: 'Visitors Detected',
-                data: data,
+                data: readings.map(({timestamp, value}) => ({x: timestamp, y: value})),
+                segment: {
+                    borderColor: context => context.p1.parsed.x - context.p0.parsed.x > 5 * 60_000
+                        ? 'transparent' : undefined
+                },
                 borderColor: '#00b0ff', // Sky Blue
-                backgroundColor: gradient,
+                backgroundColor: '#00b0ff',
                 borderWidth: 1, // Thinner line
-                pointRadius: 0, 
+                pointRadius: readings.length === 1 ? 4 : 0,
                 pointHoverRadius: 6,
-                fill: true,
+                fill: false,
                 tension: 0.4 
             }]
         },
@@ -165,8 +131,7 @@ function renderChart(labels, data) {
                     displayColors: false,
                     callbacks: {
                         title: function(context) {
-                            const date = new Date(context[0].parsed.x);
-                            return date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                            return readingTime.format(context[0].parsed.x);
                         }
                     }
                 }
@@ -175,10 +140,7 @@ function renderChart(labels, data) {
                 x: {
                     type: 'time',
                     time: {
-                        unit: 'hour',
-                        displayFormats: {
-                            hour: 'HH:mm'
-                        }
+                        unit: archive ? 'day' : 'hour'
                     },
                     grid: {
                         display: false,
@@ -186,17 +148,18 @@ function renderChart(labels, data) {
                     },
                     ticks: {
                         color: '#a0a0a0',
-                        maxTicksLimit: 8
+                        maxTicksLimit: 8,
+                        callback: timestamp => (archive ? dayLabel : hourLabel).format(timestamp)
                     }
                 },
                 y: {
+                    beginAtZero: true,
                     grid: {
                         color: '#333',
                         borderDash: [5, 5]
                     },
                     ticks: {
-                        color: '#a0a0a0',
-                        beginAtZero: true
+                        color: '#a0a0a0'
                     }
                 }
             }
@@ -204,5 +167,4 @@ function renderChart(labels, data) {
     });
 }
 
-// Init
 document.addEventListener('DOMContentLoaded', fetchDataAndRenderChart);

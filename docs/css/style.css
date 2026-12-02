@@ -89,17 +89,38 @@ body {
     border-bottom: 1px solid #333;
 }
 
-.status-indicator {
-    font-size: 0.8rem;
-    padding: 4px 12px;
-    border-radius: 20px;
-    font-weight: 600;
-    text-transform: uppercase;
+.card-header {
+    flex-wrap: wrap;
+    gap: 12px;
 }
 
-.status-indicator.online {
-    background-color: rgba(76, 175, 80, 0.2);
-    color: #4caf50;
+.season-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-secondary);
+}
+
+.season-control select {
+    appearance: none;
+    padding: 6px 28px 6px 10px;
+    border: 1px solid #777;
+    border-radius: 6px;
+    background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 13px center / 5px 5px no-repeat,
+                linear-gradient(135deg, currentColor 50%, transparent 50%) right 8px center / 5px 5px no-repeat;
+    color: var(--text-primary);
+    color-scheme: dark;
+    font: inherit;
+}
+
+.activity-status,
+.chart-message {
+    padding: 12px 20px;
+    color: var(--text-secondary);
+}
+
+.grafana-embed-container[hidden] {
+    display: none;
 }
 
 /* Grafana Embed */

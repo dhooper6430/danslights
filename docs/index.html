@@ -24,9 +24,17 @@
         <section class="card monitor-section">
             <div class="card-header">
                 <h2>Visitor Activity</h2>
-                <span class="status-indicator online">Live</span>
+                <div class="season-control">
+                    <label for="season">Christmas season</label>
+                    <select id="season" disabled>
+                        <option value="2026" selected>2026</option>
+                        <option value="2025">2025 archive</option>
+                    </select>
+                </div>
             </div>
-            <div class="grafana-embed-container" id="chart-container">
+            <p class="activity-status" id="activity-status" role="status">Loading visitor readings…</p>
+            <p class="chart-message" id="chart-message" hidden></p>
+            <div class="grafana-embed-container" id="chart-container" hidden>
                 <canvas id="visitorChart"></canvas>
             </div>
         </section>
@@ -54,7 +62,7 @@
                 </div>
                 <div class="card stat-card">
                     <div class="card-body">
-                        <h3>Est. Visitors (Total)</h3>
+                        <h3>Est. Visitors (Season)</h3>
                         <p class="stat-value" id="stat-total">--</p>
                     </div>
                 </div>
@@ -89,7 +97,7 @@
 
     <footer>
         <div class="container">
-            <p>&copy; 2025 Dan's Lights. Powered by <a href="https://xlights.org" target="_blank">xLights</a>, <a href="https://baldrickboard.com" target="_blank">Baldrick Boards</a>, <a href="https://github.com/FalconChristmas/fpp" target="_blank">Falcon Pi Player</a>, <a href="https://pixcontroller.com" target="_blank">Falcon Controllers</a> and <a href="https://kulplights.com" target="_blank">Kulp Lights</a>.</p>
+            <p>&copy; 2025–2026 Dan's Lights. Powered by <a href="https://xlights.org" target="_blank">xLights</a>, <a href="https://baldrickboard.com" target="_blank">Baldrick Boards</a>, <a href="https://github.com/FalconChristmas/fpp" target="_blank">Falcon Pi Player</a>, <a href="https://pixcontroller.com" target="_blank">Falcon Controllers</a> and <a href="https://kulplights.com" target="_blank">Kulp Lights</a>.</p>
         </div>
     </footer>
 
