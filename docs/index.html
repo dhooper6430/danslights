@@ -14,7 +14,7 @@
     <header class="hero">
         <div class="container">
             <h1>Dan's Lights</h1>
-            <p>How many people have visited</p>
+            <p>Device activity near the Christmas light display</p>
         </div>
     </header>
 
@@ -23,7 +23,7 @@
         <!-- Live Graph Section -->
         <section class="card monitor-section">
             <div class="card-header">
-                <h2>Visitor Activity</h2>
+                <h2>Devices Detected</h2>
                 <div class="season-control">
                     <label for="season">Christmas season</label>
                     <select id="season" disabled>
@@ -32,7 +32,7 @@
                     </select>
                 </div>
             </div>
-            <p class="activity-status" id="activity-status" role="status">Loading visitor readings…</p>
+            <p class="activity-status" id="activity-status" role="status">Loading device readings…</p>
             <p class="chart-message" id="chart-message" hidden></p>
             <div class="grafana-embed-container" id="chart-container" hidden>
                 <canvas id="visitorChart"></canvas>
@@ -44,26 +44,20 @@
             <div class="grid">
                 <div class="card stat-card">
                     <div class="card-body">
-                        <h3>Est. Visitors (24h)</h3>
+                        <h3>Peak Devices (24h)</h3>
                         <p class="stat-value" id="stat-24h">--</p>
                     </div>
                 </div>
                 <div class="card stat-card">
                     <div class="card-body">
-                        <h3>Peak Visitors (24h)</h3>
-                        <p class="stat-value" id="stat-peak">--</p>
-                    </div>
-                </div>
-                <div class="card stat-card">
-                    <div class="card-body">
-                        <h3>Est. Visitors (7d)</h3>
+                        <h3>Peak Devices (7d)</h3>
                         <p class="stat-value" id="stat-7d">--</p>
                     </div>
                 </div>
                 <div class="card stat-card">
                     <div class="card-body">
-                        <h3>Est. Visitors (Season)</h3>
-                        <p class="stat-value" id="stat-total">--</p>
+                        <h3>Peak Devices (Season)</h3>
+                        <p class="stat-value" id="stat-season">--</p>
                     </div>
                 </div>
             </div>
@@ -75,19 +69,12 @@
                 <div class="card-body">
                     <h2>About This Project</h2>
                     <p>
-                        Welcome to the digital heartbeat of our Christmas light display. 
-                        This dashboard provides a real-time window into visitor activity, powered by a custom-built analytics engine.
+                        The <a href="https://www.baldrickboard.com/en/boards/baldricksignals" target="_blank" style="color: var(--accent-color);">Baldrick Signals Board</a>
+                        reports a count of nearby devices about every 30 seconds. The chart shows individual readings,
+                        and each peak is the highest single reading in that period. Readings can include devices in nearby homes and passing traffic.
                     </p>
-                    <br>
-                    <p>
-                        We utilise a <a href="https://www.baldrickboard.com/en/boards/baldricksignals" target="_blank" style="color: var(--accent-color);">Baldrick Signals Board</a> 
-                        to anonymously detect the unique Wi-Fi signatures broadcast by mobile devices. 
-                        This raw telemetry is processed by a Raspberry Pi and visualised instantly, allowing us to gauge crowd density and share the excitement of the display with the world.
-                    </p>
-                    <br>
                     <p style="font-size: 0.9rem; border-left: 3px solid var(--accent-color); padding-left: 10px; margin-top: 10px;">
-                        <strong>Privacy Notice:</strong> No personal data, MAC addresses, or device identifiers are stored. 
-                        The system strictly counts the volume of signals to estimate visitor numbers. "A phone passed by" is the only data point we retain.
+                        <strong>Privacy notice.</strong> We store only the timestamp and device count for each reading.
                     </p>
                 </div>
             </div>

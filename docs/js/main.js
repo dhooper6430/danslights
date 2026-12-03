@@ -16,24 +16,18 @@ function getSeasonReadings(readings, season) {
 }
 
 function calculateStats(readings, referenceTime) {
-    let est24h = 0;
-    let peak24h = 0;
-    let est7d = 0;
-    let estTotal = 0;
-    let previousCount = 0;
+    let peak24h = null;
+    let peak7d = null;
+    let peakSeason = null;
 
     for (const {timestamp, value} of readings) {
         const age = referenceTime - timestamp;
-        const arrivals = Math.max(0, value - previousCount);
-        previousCount = value;
-        estTotal += arrivals;
-        if (age <= 7 * day) est7d += arrivals;
-        if (age <= day) {
-            est24h += arrivals;
-            peak24h = Math.max(peak24h, value);
-        }
+        peakSeason = Math.max(peakSeason ?? 0, value);
+        if (age <= 7 * day) peak7d = Math.max(peak7d ?? 0, value);
+        if (age <= day) peak24h = Math.max(peak24h ?? 0, value);
     }
-    return {'stat-24h': est24h, 'stat-peak': peak24h, 'stat-7d': est7d, 'stat-total': estTotal};
+
+    return {'stat-24h': peak24h, 'stat-7d': peak7d, 'stat-season': peakSeason};
 }
 
 function showSeason(readings, season) {
@@ -53,7 +47,7 @@ function showSeason(readings, season) {
             : `Last reading ${readingTime.format(latest)} Perth time · Chart shows the past 24 hours.`;
 
     for (const [id, value] of Object.entries(stats)) {
-        document.getElementById(id).textContent = latest === undefined ? '–' : value.toLocaleString('en-AU');
+        document.getElementById(id).textContent = value === null ? '–' : value.toLocaleString('en-AU');
     }
 
     chart?.destroy();
@@ -83,8 +77,8 @@ async function fetchDataAndRenderChart() {
         selector.addEventListener('change', updateSeason);
         selector.disabled = false;
     } catch (error) {
-        console.error('Error fetching visitor readings:', error);
-        document.getElementById('activity-status').textContent = 'Unable to load visitor readings.';
+        console.error('Error fetching device readings:', error);
+        document.getElementById('activity-status').textContent = 'Unable to load device readings.';
     }
 }
 
@@ -101,7 +95,7 @@ function renderChart(readings, archive, now) {
         type: 'line',
         data: {
             datasets: [{
-                label: 'Visitors Detected',
+                label: 'Devices detected',
                 data: readings.map(({timestamp, value}) => ({x: timestamp, y: value})),
                 segment: {
                     borderColor: context => context.p1.parsed.x - context.p0.parsed.x > 5 * 60_000
